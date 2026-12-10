@@ -1,0 +1,22 @@
+[package]
+name = "vista-explorer"
+version = "0.1.0"
+edition = "2021"
+description = "Linux port of the StartVista file explorer view (Rust + Slint)"
+
+# Build requirements on Fedora:
+#   sudo dnf install gtk3-devel        (native folder dialog via rfd)
+
+[[bin]]
+name = "vista-explorer"
+path = "src/main.rs"
+
+[dependencies]
+slint  = "1"
+rfd    = "0.15"
+image  = "0.25"
+chrono = "0.4"
+anyhow = "1"
+
+[build-dependencies]
+slint-build = "1"

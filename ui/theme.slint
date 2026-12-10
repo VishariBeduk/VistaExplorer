@@ -1,0 +1,33 @@
+// Modern dark palette replacing the original slate-blue gradient (#4D5563 → #343F4F).
+export global Theme {
+    out property <color> bg-top: #1b1d23;
+    out property <color> bg-bottom: #111216;
+    out property <color> surface: #1e2027;
+    out property <color> surface-header: #23262e;
+    out property <color> hover: #2a2e38;
+    out property <color> border: #2e323c;
+    out property <color> text: #e7e9ef;
+    out property <color> text-dim: #8d93a1;
+    out property <color> text-faint: #5f6573;
+    out property <color> accent: #5b8cff;
+    out property <color> accent-light: #8fb0ff;
+    out property <color> accent-soft: #5b8cff24;
+    out property <color> accent-strong: #5b8cff4a;
+    out property <color> folder: #e8b65c;
+    out property <length> radius: 10px;
+    out property <length> row-height: 26px;
+    out property <length> font-size: 13px;
+    // Set at startup from `fc-match monospace`.
+    in-out property <string> mono-font: "Noto Sans Mono";
+
+    // Col enum of the original rich text (White, Red, Green, Blue, Brown, Cyan, Gray)
+    public pure function rich(c: int) -> color {
+        return c == 1 ? #ff6b6b
+             : c == 2 ? #5fd38d
+             : c == 3 ? #7fb2ff
+             : c == 4 ? #e0a36a
+             : c == 5 ? #5fd4e0
+             : c == 6 ? #a3a9b6
+             : #e7e9ef;
+    }
+}

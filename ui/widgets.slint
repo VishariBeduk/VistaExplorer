@@ -1,0 +1,324 @@
+import { Theme } from "theme.slint";
+
+export struct TreeItem {
+    name: string,
+    depth: int,
+    expanded: bool,
+    expandable: bool,
+    hidden: bool,
+}
+
+export struct FileItem {
+    name: string,
+    ext: string,
+    length: string,
+    date: string,
+}
+
+export struct RichSeg {
+    text: string,
+    color: int,
+}
+
+export struct RichLine {
+    segs: [RichSeg],
+}
+
+// Pill-shaped group of mutually exclusive buttons (replaces the WPF RadioButton groups).
+export component SegmentedControl inherits Rectangle {
+    in property <[string]> items;
+    in-out property <int> current;
+    callback changed(int);
+
+    height: 30px;
+    border-radius: self.height / 2;
+    background: Theme.bg-bottom;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for item[i] in root.items: Rectangle {
+            min-width: label.preferred-width + 24px;
+            horizontal-stretch: 1;
+            border-radius: self.height / 2;
+            background: i == root.current ? Theme.accent : ta.has-hover ? Theme.hover : transparent;
+            animate background { duration: 120ms; }
+            label := Text {
+                text: item;
+                font-size: 12px;
+                font-weight: i == root.current ? 600 : 400;
+                color: i == root.current ? #ffffff : Theme.text-dim;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    if (root.current != i) {
+                        root.current = i;
+                        root.changed(i);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Draggable gap between two panes (replaces GridSplitter).
+export component Splitter inherits Rectangle {
+    in-out property <length> target;
+    in property <length> min-value: 150px;
+    in property <length> max-value: 2000px;
+    width: 10px;
+
+    Rectangle {
+        width: 3px;
+        height: 48px;
+        border-radius: 1.5px;
+        background: ta.pressed ? Theme.accent : ta.has-hover ? Theme.text-faint : transparent;
+        animate background { duration: 150ms; }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: col-resize;
+        moved => {
+            if (self.pressed) {
+                root.target = max(root.min-value, min(root.max-value, root.target + self.mouse-x - self.pressed-x));
+            }
+        }
+    }
+}
+
+component FolderIcon inherits Rectangle {
+    in property <color> tint: Theme.folder;
+    width: 16px;
+    height: 13px;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 7px;
+        height: 4px;
+        border-radius: 1.5px;
+        background: root.tint.darker(15%);
+    }
+    Rectangle {
+        x: 0;
+        y: 2px;
+        width: 16px;
+        height: 11px;
+        border-radius: 2.5px;
+        background: root.tint;
+    }
+}
+
+export component TreeRow inherits Rectangle {
+    in property <TreeItem> item;
+    in property <bool> selected;
+    in property <bool> focused;
+    callback clicked();
+    callback toggle();
+    callback menu(int);
+
+    height: Theme.row-height;
+
+    ContextMenuArea {
+        Menu {
+            MenuItem {
+                title: "Copy path";
+                activated => { root.menu(0); }
+            }
+            MenuItem {
+                title: "Open in file manager";
+                activated => { root.menu(1); }
+            }
+            MenuItem {
+                title: "Open terminal here";
+                activated => { root.menu(2); }
+            }
+            MenuItem {
+                title: "New folder…";
+                activated => { root.menu(3); }
+            }
+        }
+
+        Rectangle {
+            x: 6px;
+            width: parent.width - 12px;
+            height: parent.height - 2px;
+            border-radius: 6px;
+            background: root.selected ? (root.focused ? Theme.accent-strong : Theme.accent-soft) : ta.has-hover ? Theme.hover : transparent;
+
+            ta := TouchArea {
+                clicked => { root.clicked(); }
+                double-clicked => { root.toggle(); }
+            }
+
+            HorizontalLayout {
+                padding-left: 4px + root.item.depth * 16px;
+                padding-right: 8px;
+                spacing: 6px;
+
+                Rectangle {
+                    width: 16px;
+                    Text {
+                        text: root.item.expandable ? (root.item.expanded ? "▾" : "▸") : "";
+                        color: chevron-ta.has-hover ? Theme.text : Theme.text-dim;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    chevron-ta := TouchArea {
+                        clicked => { root.toggle(); }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    FolderIcon {
+                        opacity: root.item.hidden ? 0.45 : 1.0;
+                    }
+                }
+
+                Text {
+                    text: root.item.name;
+                    color: root.item.hidden ? Theme.text-faint : Theme.text;
+                    font-size: Theme.font-size;
+                    font-weight: root.selected ? 600 : 400;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
+export global FileColumns {
+    out property <length> ext: 48px;
+    out property <length> length: 86px;
+    out property <length> date: 124px;
+    out property <length> spacing: 10px;
+}
+
+export component FileHeader inherits Rectangle {
+    height: 26px;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: FileColumns.spacing;
+        Text {
+            text: "Name";
+            horizontal-stretch: 1;
+            color: Theme.text-faint;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            text: "Ext";
+            width: FileColumns.ext;
+            color: Theme.text-faint;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            text: "Length";
+            width: FileColumns.length;
+            color: Theme.text-faint;
+            font-size: 11px;
+            font-weight: 600;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Text {
+            text: "Date";
+            width: FileColumns.date;
+            color: Theme.text-faint;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component FileRow inherits Rectangle {
+    in property <FileItem> item;
+    in property <bool> selected;
+    in property <bool> focused;
+    in property <bool> odd;
+    callback clicked();
+    callback double-clicked();
+
+    height: Theme.row-height;
+
+    Rectangle {
+        x: 6px;
+        width: parent.width - 12px;
+        height: parent.height - 2px;
+        border-radius: 6px;
+        background: root.selected ? (root.focused ? Theme.accent-strong : Theme.accent-soft) : ta.has-hover ? Theme.hover : root.odd ? #ffffff06 : transparent;
+
+        ta := TouchArea {
+            clicked => { root.clicked(); }
+            double-clicked => { root.double-clicked(); }
+        }
+
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: FileColumns.spacing;
+            Text {
+                text: root.item.name;
+                horizontal-stretch: 1;
+                min-width: 40px;
+                overflow: elide;
+                color: Theme.text;
+                font-size: Theme.font-size;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.item.ext;
+                width: FileColumns.ext;
+                overflow: elide;
+                color: Theme.accent-light;
+                font-size: 12px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.item.length;
+                width: FileColumns.length;
+                color: Theme.text-dim;
+                font-size: 12px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.item.date;
+                width: FileColumns.date;
+                color: Theme.text-dim;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// Rounded surface for a pane with a header bar.
+export component PaneCard inherits Rectangle {
+    in property <bool> active;
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    clip: true;
+    @children
+    // Border drawn last so the header and lists don't paint over it.
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: root.active ? Theme.accent.with-alpha(0.5) : Theme.border;
+        animate border-color { duration: 150ms; }
+    }
+}
