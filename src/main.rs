@@ -82,6 +82,7 @@ impl PreviewWorker {
             None => {
                 app.set_busy(false);
                 app.set_preview_kind(0);
+                app.set_preview_plain(SharedString::new());
             }
         }
     }
@@ -89,13 +90,18 @@ impl PreviewWorker {
 
 fn apply_preview(app: &AppWindow, out: Output) {
     app.set_busy(false);
-    match out {
-        Output::Lines(lines) => {
-            let v: Vec<SharedString> = lines.into_iter().map(Into::into).collect();
-            app.set_preview_lines(ModelRc::new(VecModel::from(v)));
+    let plain: String = match out {
+        Output::Text(text) => {
+            app.set_preview_text(text.as_str().into());
             app.set_preview_kind(1);
+            text
         }
         Output::Rich(lines) => {
+            let plain = lines
+                .iter()
+                .map(|segs| segs.iter().map(|(t, _)| t.as_str()).collect::<String>())
+                .collect::<Vec<_>>()
+                .join("\n");
             let v: Vec<RichLine> = lines
                 .into_iter()
                 .map(|segs| RichLine {
@@ -108,20 +114,25 @@ fn apply_preview(app: &AppWindow, out: Output) {
                 .collect();
             app.set_preview_rich(ModelRc::new(VecModel::from(v)));
             app.set_preview_kind(2);
+            plain
         }
         Output::Image(buf) => {
             app.set_preview_image(Image::from_rgba8(buf));
             app.set_preview_kind(3);
+            String::new()
         }
         Output::Mono(text) => {
-            app.set_preview_text(text.into());
+            app.set_preview_text(text.as_str().into());
             app.set_preview_kind(4);
+            text
         }
         Output::Message(msg) => {
-            app.set_preview_message(msg.into());
+            app.set_preview_message(msg.as_str().into());
             app.set_preview_kind(5);
+            msg
         }
-    }
+    };
+    app.set_preview_plain(plain.into());
 }
 
 type Shared = Rc<RefCell<State>>;
@@ -522,10 +533,16 @@ fn main() -> anyhow::Result<()> {
             }
         });
     }
-    app.on_quit(|| {
-        slideshow::save_all();
-        let _ = slint::quit_event_loop();
-    });
+    {
+        let (weak, state) = (app.as_weak(), state.clone());
+        app.on_copy_preview(move || {
+            let app = weak.unwrap();
+            let text = app.get_preview_plain();
+            let n = text.chars().count();
+            app.invoke_copy_to_clipboard(text);
+            show_toast(&app, &state.borrow(), format!("Copied {} characters", files::group_digits(n as u64)));
+        });
+    }
 
     // Scroll the auto-expanded selection into view once the list has a size.
     {
@@ -539,5 +556,6 @@ fn main() -> anyhow::Result<()> {
 
 
     app.run()?;
+    slideshow::save_all();
     Ok(())
 }

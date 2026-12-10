@@ -1,6 +1,6 @@
 import { ListView, ScrollView, LineEdit, Button, Spinner } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { TreeItem, FileItem, RichSeg, RichLine, SegmentedControl, Splitter, TreeRow, FileHeader, FileRow, PaneCard } from "widgets.slint";
+import { TreeItem, FileItem, RichSeg, RichLine, SegmentedControl, Splitter, TreeRow, FileHeader, FileRow, PaneCard, SelectableText, SelectableSegment, GhostButton } from "widgets.slint";
 
 export { TreeItem, FileItem, RichSeg, RichLine, Theme }
 export { SlideShowWindow } from "slideshow.slint";
@@ -30,7 +30,8 @@ export component AppWindow inherits Window {
     in property <int> preview-kind: 0;
     in property <string> preview-text;
     in property <string> preview-message;
-    in property <[string]> preview-lines;
+    // Plain text of the current text preview (for the Copy button).
+    in property <string> preview-plain;
     in property <[RichLine]> preview-rich;
     in property <image> preview-image;
     in property <bool> busy;
@@ -55,8 +56,8 @@ export component AppWindow inherits Window {
     callback tree-right();
     callback refresh();
     callback start-slideshow();
+    callback copy-preview();
     callback toggle-fullscreen();
-    callback quit();
 
     private property <int> new-folder-index: -1;
     private property <bool> new-folder-open;
@@ -108,10 +109,7 @@ export component AppWindow inherits Window {
         root.close-new-folder();
     }
 
-    forward-focus: keys;
-
-    keys := FocusScope {
-        key-pressed(event) => {
+    function handle-key(event: KeyEvent) -> EventResult {
             if (root.image-overlay) {
                 if (event.text == Key.Escape || event.text == "s" || event.text == "S" || event.text == Key.Return) {
                     root.image-overlay = false;
@@ -128,7 +126,7 @@ export component AppWindow inherits Window {
             if (event.modifiers.control || event.modifiers.alt) { return reject; }
             if (event.text == Key.F5) { root.refresh(); return accept; }
             if (event.text == Key.F11) { root.toggle-fullscreen(); return accept; }
-            if (event.text == Key.Escape) { root.quit(); return accept; }
+            // Esc only closes sub windows/overlays (handled above), never the main window.
             if (event.text == Key.Tab || event.text == Key.Backtab) {
                 root.active-pane = root.active-pane == 0 ? 1 : 0;
                 return accept;
@@ -153,6 +151,11 @@ export component AppWindow inherits Window {
             if (root.active-pane == 0 && event.text == Key.RightArrow) { return accept; }
             return reject;
         }
+
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => { return root.handle-key(event); }
 
         HorizontalLayout {
             padding: 10px;
@@ -296,6 +299,14 @@ export component AppWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; }
                             VerticalLayout {
                                 alignment: center;
+                                GhostButton {
+                                    text: "Copy";
+                                    visible: root.preview-plain != "" && !root.busy;
+                                    clicked => { root.copy-preview(); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
                                 Spinner {
                                     width: 20px;
                                     height: 20px;
@@ -310,28 +321,29 @@ export component AppWindow inherits Window {
                     Rectangle {
                         vertical-stretch: 1;
 
-                        if root.preview-kind == 0 || root.preview-kind == 5: Text {
+                        if root.preview-kind == 0: Text {
                             width: parent.width - 48px;
-                            text: root.preview-kind == 0 ? "Select a file to preview its content" : root.preview-message;
+                            text: "Select a file to preview its content";
                             color: Theme.text-dim;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             wrap: word-wrap;
                         }
 
-                        if root.preview-kind == 1: ListView {
-                            y: 8px;
-                            height: parent.height - 8px;
-                            for line in root.preview-lines: VerticalLayout {
-                                padding-left: 16px;
-                                padding-right: 16px;
-                                Text {
-                                    text: line;
-                                    wrap: word-wrap;
-                                    color: Theme.text;
-                                    font-size: Theme.font-size;
-                                }
-                            }
+                        if root.preview-kind == 5: SelectableSegment {
+                            width: parent.width - 48px;
+                            height: self.preferred-height;
+                            text: root.preview-message;
+                            color: Theme.text-dim;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                            passthrough(event) => { return root.handle-key(event); }
+                        }
+
+                        if root.preview-kind == 1: SelectableText {
+                            text: root.preview-text;
+                            wrap: true;
+                            passthrough(event) => { return root.handle-key(event); }
                         }
 
                         if root.preview-kind == 2: ListView {
@@ -340,13 +352,14 @@ export component AppWindow inherits Window {
                             for line in root.preview-rich: HorizontalLayout {
                                 padding-left: 16px;
                                 padding-right: 16px;
-                                for seg[j] in line.segs: Text {
+                                for seg[j] in line.segs: SelectableSegment {
                                     text: seg.text;
                                     color: Theme.rich(seg.color);
                                     font-family: Theme.mono-font;
                                     font-size: 12px;
                                     horizontal-stretch: j == line.segs.length - 1 ? 1 : 0;
                                     wrap: j == line.segs.length - 1 ? TextWrap.word-wrap : TextWrap.no-wrap;
+                                    passthrough(event) => { return root.handle-key(event); }
                                 }
                             }
                         }
@@ -379,17 +392,13 @@ export component AppWindow inherits Window {
                             }
                         }
 
-                        if root.preview-kind == 4: ScrollView {
-                            content-width: max(self.visible-width, mono.preferred-width + 32px);
-                            content-height: mono.preferred-height + 24px;
-                            mono := Text {
-                                x: 16px;
-                                y: 12px;
-                                text: root.preview-text;
-                                font-family: Theme.mono-font;
-                                font-size: 12px;
-                                color: Theme.text;
-                            }
+                        if root.preview-kind == 4: SelectableText {
+                            text: root.preview-text;
+                            mono: true;
+                            wrap: false;
+                            font-size: 12px;
+                            pad-y: 12px;
+                            passthrough(event) => { return root.handle-key(event); }
                         }
                     }
                 }

@@ -23,7 +23,7 @@ cargo test
 | F5 | refresh the tree |
 | S (folders) | slide show of the selected folder (also in the right-click menu) |
 | F11 | toggle full screen |
-| Esc | close the overlay, or quit |
+| Esc | close the picture overlay or the new-folder dialog (the main window stays open) |
 
 Right-click a folder for: Copy path, Open in file manager, Open terminal here, New folder…, Slide show
 
@@ -48,6 +48,10 @@ but cannot be decoded yet) and advances every 6 s. Press `?` in the window for t
 The folder and slide are saved to `~/.config/vista-explorer/slideshow.conf` on close.
 
 Preview modes: Content preview, Binary mode (hex dump, first 64 KiB), Full text, Extracted text, Properties.
+
+Text in the preview pane can be selected with the mouse (or Shift+arrows) and copied with Ctrl+C or the
+right-click menu; Ctrl+A selects all. The **Copy** button in the preview header copies the whole text.
+Plain keys still navigate the folder/file lists while the text has focus.
 
 ## Not ported (yet)
 * Format-specific binary parsers (JPEG/EXIF, PNG, TIFF, CR2, NEF, MP3, PE, LNK, MSG). Binary mode shows the plain hex dump instead.

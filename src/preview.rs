@@ -48,8 +48,8 @@ pub enum Col {
 pub type RichLine = Vec<(String, Col)>;
 
 pub enum Output {
-    /// Proportional, word-wrapped text, one entry per line.
-    Lines(Vec<String>),
+    /// Proportional, word-wrapped text.
+    Text(String),
     /// Monospaced, unwrapped text (hex dump).
     Mono(String),
     Rich(Vec<RichLine>),
@@ -114,7 +114,7 @@ pub fn build(path: &Path, mode: Mode) -> Output {
 fn text_output(r: std::io::Result<String>) -> Output {
     match r {
         Ok(s) if s.is_empty() => Output::Message("No text content".into()),
-        Ok(s) => Output::Lines(s.lines().map(str::to_owned).collect()),
+        Ok(s) => Output::Text(s.replace("\r\n", "\n")),
         Err(e) => Output::Message(format!("Unable to read file\n\n{e}")),
     }
 }

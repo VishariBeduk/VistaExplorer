@@ -180,13 +180,21 @@ export component SlideShowWindow inherits Window {
             vertical-alignment: center;
         }
 
-        // Status line (bottom left).
+        // Status line. Like the original (TextAngle -90 on landscape screens) it is
+        // rotated to read bottom-to-top, glued to the left border, so it stays
+        // beside the picture instead of across it. Horizontal in portrait windows.
         if root.show-status && root.has-slide: Rectangle {
-            x: 14px;
-            y: root.height - self.height - 14px;
-            width: min(status-text.preferred-width + 28px, root.width - 28px);
-            height: 32px;
-            border-radius: 10px;
+            property <bool> vertical: root.width > root.height;
+            property <length> len: min(status-text.preferred-width + 28px, (self.vertical ? root.height : root.width) - 28px);
+            property <length> thick: 30px;
+            width: self.len;
+            height: self.thick;
+            // Rotation is around the centre: place the centre so the rotated box
+            // touches the left border and ends 14px above the bottom.
+            x: self.vertical ? 4px + self.thick / 2 - self.len / 2 : 14px;
+            y: self.vertical ? root.height - 14px - self.len / 2 - self.thick / 2 : root.height - self.thick - 14px;
+            transform-rotation: self.vertical ? -90deg : 0deg;
+            border-radius: 9px;
             background: #0e0f12b8;
             border-width: 1px;
             border-color: #ffffff14;
