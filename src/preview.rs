@@ -304,14 +304,23 @@ fn permissions(md: &std::fs::Metadata) -> String {
 }
 
 fn decode_image(path: &Path) -> anyhow::Result<SharedPixelBuffer<Rgba8Pixel>> {
-    let img = image::ImageReader::open(path)?.with_guessed_format()?.decode()?;
-    let img = if img.width() > MAX_IMAGE_SIDE || img.height() > MAX_IMAGE_SIDE {
-        img.resize(MAX_IMAGE_SIDE, MAX_IMAGE_SIDE, image::imageops::FilterType::Triangle)
+    Ok(to_pixel_buffer(open_image(path)?, MAX_IMAGE_SIDE))
+}
+
+/// Decode an image file, detecting the format from its content.
+pub fn open_image(path: &Path) -> anyhow::Result<image::DynamicImage> {
+    Ok(image::ImageReader::open(path)?.with_guessed_format()?.decode()?)
+}
+
+/// Convert for display, downscaling so neither side exceeds `max_side`.
+pub fn to_pixel_buffer(img: image::DynamicImage, max_side: u32) -> SharedPixelBuffer<Rgba8Pixel> {
+    let img = if img.width() > max_side || img.height() > max_side {
+        img.resize(max_side, max_side, image::imageops::FilterType::Triangle)
     } else {
         img
     };
     let rgba = img.to_rgba8();
-    Ok(SharedPixelBuffer::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height()))
+    SharedPixelBuffer::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height())
 }
 
 #[cfg(test)]

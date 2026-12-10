@@ -3,6 +3,7 @@ import { Theme } from "theme.slint";
 import { TreeItem, FileItem, RichSeg, RichLine, SegmentedControl, Splitter, TreeRow, FileHeader, FileRow, PaneCard } from "widgets.slint";
 
 export { TreeItem, FileItem, RichSeg, RichLine, Theme }
+export { SlideShowWindow } from "slideshow.slint";
 
 export component AppWindow inherits Window {
     title: root.selected-path == "" ? "VistaExplorer" : root.selected-path;
@@ -53,6 +54,7 @@ export component AppWindow inherits Window {
     callback tree-left();
     callback tree-right();
     callback refresh();
+    callback start-slideshow();
     callback toggle-fullscreen();
     callback quit();
 
@@ -141,6 +143,7 @@ export component AppWindow inherits Window {
                 if (event.text == Key.LeftArrow) { root.tree-left(); return accept; }
                 if (event.text == Key.RightArrow) { root.tree-right(); return accept; }
                 if (event.text == Key.Return) { root.tree-toggle(root.selected-tree); return accept; }
+                if (event.text == "s" || event.text == "S") { root.start-slideshow(); return accept; }
             } else {
                 if (event.text == "e" || event.text == "E") { root.file-command("edit"); return accept; }
                 if (event.text == "f" || event.text == "F" || event.text == Key.Return) { root.file-command("fork"); return accept; }

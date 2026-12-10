@@ -141,6 +141,11 @@ export component TreeRow inherits Rectangle {
                 title: "New folder…";
                 activated => { root.menu(3); }
             }
+            MenuSeparator { }
+            MenuItem {
+                title: "Slide show";
+                activated => { root.menu(4); }
+            }
         }
 
         Rectangle {

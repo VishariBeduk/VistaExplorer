@@ -12,7 +12,7 @@ name = "vista-explorer"
 path = "src/main.rs"
 
 [dependencies]
-slint  = "1"
+slint  = { version = "1", features = ["unstable-winit-030"] }  # winit access: monitor size for slide show M/Z
 rfd    = "0.15"
 image  = "0.25"
 chrono = "0.4"

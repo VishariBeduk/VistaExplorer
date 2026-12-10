@@ -4,7 +4,9 @@ slint::include_modules!();
 
 mod actions;
 mod files;
+mod interval;
 mod preview;
+mod slideshow;
 mod tree;
 
 use files::{FileEntry, SortMode};
@@ -256,7 +258,33 @@ fn pick_start_folder()-> Option<PathBuf> {
     dialog.pick_folder()
 }
 
+/// `vista-explorer --slideshow [DIR]`: only the slide show. Without DIR the
+/// previous session is restored (RestorePreviousSession), or a folder is asked.
+fn run_slideshow_only(dir: Option<PathBuf>) -> anyhow::Result<()> {
+    let (folder, index) = match dir {
+        Some(d) => (d, None),
+        None => match slideshow::load_session() {
+            Some((f, i)) if f.is_dir() => (f, Some(i)),
+            _ => match rfd::FileDialog::new().set_title("Select a folder for the slide show").pick_folder() {
+                Some(f) => (f, None),
+                None => return Ok(()),
+            },
+        },
+    };
+    slideshow::open(std::fs::canonicalize(&folder).unwrap_or(folder), index)?;
+    slint::run_event_loop()?;
+    slideshow::save_all();
+    Ok(())
+}
+
 fn main() -> anyhow::Result<()> {
+    let mut args = std::env::args_os().skip(1);
+    if let Some(first) = args.next() {
+        if first == "--slideshow" {
+            return run_slideshow_only(args.next().map(PathBuf::from));
+        }
+    }
+
     let Some(start) = pick_start_folder() else {
         return Ok(()); // dialog cancelled
     };
@@ -351,6 +379,7 @@ fn main() -> anyhow::Result<()> {
                     app.invoke_open_new_folder(row);
                     Ok(())
                 }
+                4 => slideshow::open(path, None),
                 _ => Ok(()),
             };
             if let Err(e) = result {
@@ -482,7 +511,19 @@ fn main() -> anyhow::Result<()> {
             w.set_fullscreen(!w.is_fullscreen());
         });
     }
+    {
+        let (weak, state) = (app.as_weak(), state.clone());
+        app.on_start_slideshow(move || {
+            let app = weak.unwrap();
+            let st = state.borrow();
+            // SlideShowCommand: slide show of the selected folder.
+            if let Err(e) = slideshow::open(st.tree.nodes[st.selected_node].path.clone(), None) {
+                show_toast(&app, &st, e.to_string());
+            }
+        });
+    }
     app.on_quit(|| {
+        slideshow::save_all();
         let _ = slint::quit_event_loop();
     });
 
